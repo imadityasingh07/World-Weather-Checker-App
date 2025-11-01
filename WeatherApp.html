@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Simple Weather App</title>
+  <style>
+    :root{ --bg:#0f1724; --card:#0b1220; --accent:#3b82f6; --muted:#94a3b8; --glass: rgba(255,255,255,0.04);} 
+    *{box-sizing:border-box}
+    body{font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,#071029 0%, #0f1724 100%); color:#e6eef8; padding:24px}
+    .app{width:100%; max-width:720px}
+
+    header{display:flex; gap:12px; align-items:center; margin-bottom:18px}
+    header h1{font-size:20px; margin:0}
+    .controls{display:flex; gap:8px; width:100%}
+    input[type="search"]{flex:1; padding:12px 14px; border-radius:10px; border:1px solid rgba(255,255,255,0.06); background:var(--glass); color:inherit; outline:none}
+    button{padding:10px 14px; border-radius:10px; border:0; background:var(--accent); color:white; cursor:pointer}
+    .hint{font-size:13px; color:var(--muted); margin-top:6px}
+
+    .card{margin-top:18px; background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02)); border:1px solid rgba(255,255,255,0.04); border-radius:14px; padding:18px; display:grid; grid-template-columns: 1fr 140px; gap:12px; align-items:center}
+    .left{min-height:120px}
+    .city{font-size:18px; font-weight:600}
+    .time{color:var(--muted); font-size:13px; margin-top:4px}
+    .temp{font-size:48px; font-weight:700; margin-top:10px}
+    .conds{display:flex; gap:10px; align-items:center; margin-top:8px}
+    .cond-text{font-size:15px}
+    .meta{display:flex; gap:12px; margin-top:12px; color:var(--muted); font-size:13px}
+
+    .right{text-align:center}
+    .icon{width:96px;height:96px;margin:0 auto}
+    .aqi{margin-top:10px; font-size:13px; color:var(--muted)}
+
+    .loading{opacity:0.8}
+    .error{background:#7f1d1d; color:white; padding:8px 10px; border-radius:8px; margin-top:12px}
+
+    @media (max-width:560px){ .card{grid-template-columns:1fr; text-align:center} .right{order:-1} }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Weather Checker</h1>
+      <div style="flex:1"></div>
+    </header>
+
+    <div class="controls">
+      <input id="locationInput" type="search" placeholder="Enter city or location (e.g. London, New York)" aria-label="location" />
+      <button id="getBtn">Get Weather</button>
+    </div>
+    <div class="hint"></div>
+
+    <div id="result" class="card" style="display:none" role="region" aria-live="polite">
+      <div class="left">
+        <div class="city" id="cityName">--</div>
+        <div class="time" id="localTime">--</div>
+        <div class="temp" id="temp">--</div>
+        <div class="conds">
+          <div class="cond-text" id="condition">--</div>
+        </div>
+        <div class="meta">
+          <div id="feels">Feels: --</div>
+          <div id="humidity">Humidity: --</div>
+          <div id="wind">Wind: --</div>
+        </div>
+      </div>
+      <div class="right">
+        <img id="iconImg" class="icon" src="" alt="weather icon" />
+        <div class="aqi" id="aqiText">AQI: --</div>
+      </div>
+    </div>
+
+    <div id="messageArea"></div>
+  </div>
+
+  <script>
+    // You provided this API key/URL. If you want to use a different one, replace API_KEY.
+    const API_KEY = '8d9a5a34503945b387d100322252910';
+    const getBtn = document.getElementById('getBtn');
+    const input = document.getElementById('locationInput');
+    const result = document.getElementById('result');
+    const messageArea = document.getElementById('messageArea');
+
+    function showMessage(html, isError=false){
+      messageArea.innerHTML = `<div class="${isError? 'error' : 'loading'}">${html}</div>`;
+    }
+    function clearMessage(){ messageArea.innerHTML = '' }
+
+    async function fetchWeather(q){
+      const base = 'http://api.weatherapi.com/v1/current.json';
+      const url = `${base}?key=${API_KEY}&q=${encodeURIComponent(q)}&aqi=yes`;
+      try{
+        showMessage('Loading...');
+        const res = await fetch(url);
+        if(!res.ok){
+          const txt = await res.text();
+          throw new Error(`API error: ${res.status} ${res.statusText} - ${txt}`);
+        }
+        const data = await res.json();
+        clearMessage();
+        return data;
+      }catch(err){
+        clearMessage();
+        throw err;
+      }
+    }
+
+    function render(data){
+      if(!data) return;
+      result.style.display = 'grid';
+      document.getElementById('cityName').textContent = `${data.location.name}, ${data.location.country}`;
+      document.getElementById('localTime').textContent = `Local time: ${data.location.localtime}`;
+      document.getElementById('temp').innerHTML = `${data.current.temp_c}°C <small style="font-size:14px; color:var(--muted)">/ ${data.current.temp_f}°F</small>`;
+      document.getElementById('condition').textContent = data.current.condition.text;
+      document.getElementById('feels').textContent = `Feels: ${data.current.feelslike_c}°C`;
+      document.getElementById('humidity').textContent = `Humidity: ${data.current.humidity}%`;
+      document.getElementById('wind').textContent = `Wind: ${data.current.wind_kph} kph`;
+      const icon = data.current.condition.icon.startsWith('//') ? 'https:' + data.current.condition.icon : data.current.condition.icon;
+      document.getElementById('iconImg').src = icon;
+      document.getElementById('iconImg').alt = data.current.condition.text;
+
+      // AQI may be present when aqi=yes
+      if(data.current.air_quality){
+        // WeatherAPI returns aqi as keys like pm2_5, us-epa-index, gb-defra-index
+        const aqi = data.current.air_quality['us-epa-index'] || data.current.air_quality['gb-defra-index'] || data.current.air_quality.pm2_5;
+        document.getElementById('aqiText').textContent = `AQI index: ${Math.round(aqi)}`;
+      } else {
+        document.getElementById('aqiText').textContent = 'AQI: n/a';
+      }
+    }
+
+    async function handleGet(){
+      const q = input.value.trim() || 'London';
+      try{
+        getBtn.disabled = true;
+        const data = await fetchWeather(q);
+        render(data);
+      }catch(err){
+        result.style.display = 'none';
+        showMessage(`Could not get weather. ${err.message}`, true);
+      }finally{
+        getBtn.disabled = false;
+      }
+    }
+
+    // Enter key support
+    input.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') handleGet(); });
+    getBtn.addEventListener('click', handleGet);
+
+    // Optional: fetch for a default city on load
+    // handleGet();
+  </script>
+</body>
+</html>
